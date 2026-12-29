@@ -15,5 +15,5 @@ export const STYLES: Record<string, string> = {
 export function buildPrompt(subject: string, styleId: string): string | null {
   const style = STYLES[styleId];
   if (!style) return null;
-  return `${subject}, as ${style}. Fine art, gallery composition, no text, no watermark, no border.`;
+  return `${subject}, as ${style}. Fine art, gallery composition, no text, no signature, no watermark, no border.`;
 }
