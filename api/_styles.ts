@@ -13,6 +13,14 @@ export const STYLES: Record<string, string> = {
   watercolor: 'a loose watercolour painting on textured paper, soft washes, gentle bleeding edges',
   ukiyoe: 'a Japanese ukiyo-e woodblock print in the style of Hokusai, flat colour, fine linework, washi paper texture',
   artdeco: 'an Art Deco poster illustration, bold geometric shapes, elegant symmetry, gold and jewel tones',
+
+  // AI-native aesthetics (styles that grew up on generative models and Instagram)
+  retrosurreal: 'a surreal still from a 1970s science-fiction film, Moroccan-inspired arches and domes, pastel desert light, glossy 1980s plastic-toy characters, tribal patterns, vintage Japanese comic-poster colours, dreamlike and playful',
+  darkfantasy: 'a still from a 1980s dark fantasy film, practical effects and handmade puppets, misty castle ruins, warm candlelit gloom, analog film grain',
+  anime: 'a hand-painted background from a 1990s Japanese animated film, lush cozy landscape, soft watercolour skies, gentle warm light',
+  claymation: 'a stop-motion claymation diorama, handmade plasticine figures with visible fingerprints, miniature set, soft studio lighting, shallow depth of field',
+  synthwave: 'a synthwave retro-futurist artwork, 1980s neon grid, chrome, palm silhouettes, magenta and cyan sunset glow',
+  cinematic: 'a cinematic movie still, anamorphic widescreen lens, moody colour grade, dramatic lighting, 35mm film grain',
 };
 
 const FINISH = 'Fine art, gallery composition, no text, no signature, no watermark, no border.';
