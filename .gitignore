@@ -1,0 +1,8 @@
+*.wgt
+.build/
+.buildResult/
+.sign/
+.manifest.tmp
+author-signature.xml
+signature*.xml
+.DS_Store
