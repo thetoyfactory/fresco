@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build, sign, install and launch Fresco TV on the Frame.
+# Build, sign, install and launch the Fresco TV app (tv/) on the Frame.
+# The API is deployed separately: `vercel deploy --prod`.
 # Usage: ./deploy.sh            (defaults below)
 #        TV_IP=1.2.3.4 CERT=MyProfile ./deploy.sh
 set -euo pipefail
@@ -12,10 +13,13 @@ export PATH="$TIZEN_HOME/tools:$TIZEN_HOME/tools/ide/bin:$PATH"
 
 cd "$(dirname "$0")"
 
-# Stage only the app files, so README, scripts, etc. aren't packaged.
+[ -f tv/js/config.js ] || { echo "Missing tv/js/config.js (copy tv/js/config.example.js)"; exit 1; }
+
+# Stage the TV app, minus the example config.
 BUILD=.build
 rm -rf "$BUILD" && mkdir -p "$BUILD"
-cp -R config.xml index.html icon.png css js "$BUILD"/
+cp -R tv/. "$BUILD"/
+rm -f "$BUILD/js/config.example.js"
 
 # sdb sometimes gets stuck; restart it if it can't see the TV.
 if ! sdb connect "$TV_IP" >/dev/null 2>&1 || ! sdb devices | grep -q "$TV_IP"; then

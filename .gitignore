@@ -6,3 +6,9 @@
 author-signature.xml
 signature*.xml
 .DS_Store
+node_modules/
+.vercel/
+.env*.local
+.env
+tv/js/config.js
+.vercel

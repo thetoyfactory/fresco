@@ -1,0 +1,12 @@
+// Art styles shown in step 2. Ids must match api/_styles.ts.
+window.FRESCO_STYLES = [
+    { id: 'oil',      label: 'Oil Painting', thumb: 'img/styles/oiloncanvas.jpg' },
+    { id: 'vangogh',  label: 'Van Gogh',     thumb: 'img/styles/vangogh.jpg' },
+    { id: 'monet',    label: 'Monet',        thumb: 'img/styles/monet.jpg' },
+    { id: 'cezanne',  label: 'Cézanne',      thumb: 'img/styles/cezanne.jpg' },
+    { id: 'picasso',  label: 'Picasso',      thumb: 'img/styles/picasso.jpg' },
+    { id: 'cubism',   label: 'Cubism',       thumb: 'img/styles/cubism.jpg' },
+    { id: 'frida',    label: 'Frida Kahlo',  thumb: 'img/styles/frida.jpg' },
+    { id: 'basquiat', label: 'Basquiat',     thumb: 'img/styles/basquiat.jpg' },
+    { id: 'banksy',   label: 'Banksy',       thumb: 'img/styles/banksy.jpg' }
+];

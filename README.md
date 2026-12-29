@@ -1,63 +1,64 @@
-# Fresco TV
+# Fresco
 
-A Tizen web app for the Samsung Frame TV. It's just a hello world for now.
+Make AI art on your Samsung Frame TV. Describe a picture, pick a style, and Fresco paints it.
 
 ```
-config.xml     Tizen app manifest (package id FrscoTV001)
-index.html     entry page (1920x1080)
-css/style.css
-js/main.js     remote key handling (Back exits the app)
-icon.png       512x423 launcher icon
+1 Describe   →   2 Style   →   3 Frame (Save / Start again)
 ```
 
-## Preview in a browser
+## How it fits together
+
+```
+TV app (tv/)  ──POST /api/generate {prompt, style}──►  Vercel function (api/)  ──►  Vercel AI Gateway
+              ◄────────────── image bytes (16:9) ────────────────────────────────  (bfl/flux-3.1-image)
+```
+
+| Path | What it is |
+|---|---|
+| `tv/` | Tizen web app: `index.html`, `css/`, `js/main.js` (wizard + remote control), `js/styles.js` (style list), `img/styles/` (thumbnails) |
+| `tv/js/config.js` | **Git-ignored.** API URL and key for the TV build. Copy from `config.example.js`. |
+| `api/generate.ts` | Vercel function. Checks the `x-fresco-key` header, builds the prompt and calls `generateImage` through AI Gateway. |
+| `api/_styles.ts` | Style id → prompt text. The ids must match `tv/js/styles.js`. |
+| `deploy.sh` | Packages `tv/`, signs it and installs it on the TV. |
+
+Vercel serves `tv/` as a website too (`outputDirectory`), so the same UI works in a browser.
+
+## Backend (Vercel, team `toyfactory`)
+
+- Production: https://fresco-sepia.vercel.app
+- Environment variables:
+  - `FRESCO_API_KEY` (required, shared with `tv/js/config.js`)
+  - `IMAGE_MODEL` (optional, default `bfl/flux-3.1-image`)
+- AI Gateway signs in automatically on Vercel (OIDC). The team needs **AI Gateway credits**, because image models aren't on the free tier.
 
 ```sh
-npx serve .     # open http://localhost:3000
+npm install
+npm run typecheck
+vercel deploy --prod --scope toyfactory
 ```
 
-## Load it onto the TV
+Web preview: open `https://fresco-sepia.vercel.app/?key=<FRESCO_API_KEY>` once. The key is saved in localStorage after that. Arrow keys, Enter and Esc work like the remote.
 
-### 1. Install the tooling (one time)
-1. Install **Tizen Studio** (the CLI version is enough): https://developer.tizen.org/development/tizen-studio/download
-2. Open **Package Manager** (`~/tizen-studio/package-manager/package-manager.app`):
-   - Main SDK: install the **Tizen SDK tools** and a **TV** platform (6.0 or newer)
-   - Extension SDK: install **Samsung Certificate Extension** and **TV Extensions**
-3. Add the CLI to your PATH:
-   ```sh
-   export PATH="$HOME/tizen-studio/tools:$HOME/tizen-studio/tools/ide/bin:$PATH"
-   ```
+## TV app
 
-### 2. Put the TV in Developer Mode
-1. Find your Mac's IP: `ipconfig getifaddr en0`
-2. On the TV, open **Apps**, scroll to the bottom and open **App Settings**, then enter `1 2 3 4 5`.
-   The Frame remote has no number keys: press its **123** button (on some remotes, four coloured dots) to open an on-screen number pad. You can also use the remote in the SmartThings phone app, or plug a USB keyboard into the TV.
-3. Turn **Developer mode ON**, enter your Mac's IP as the Host PC IP, and restart the TV. Hold the power button until it fully reboots.
-4. Find the TV's IP under Settings → General → Network → Network Status.
-
-### 3. Connect
 ```sh
-sdb connect <TV_IP>
-sdb devices                     # note the device name, e.g. QE55LS03...
+./deploy.sh        # package tv/, sign with SamsungProfile, install on 192.168.1.138, launch
 ```
 
-### 4. Create a Samsung certificate (one time)
-A Samsung TV only installs apps signed with a **Samsung** certificate that lists the TV's DUID. A plain Tizen certificate won't work.
-1. Open Tizen Studio → **Tools → Certificate Manager → +** → choose **Samsung** → **TV**.
-2. Sign in with your Samsung account. When it asks for the DUID, use "Connected device" (the TV must be connected via `sdb`).
-3. Name the profile, e.g. `fresco`.
+Remote controls: arrows move, **OK** selects or opens the keyboard, **Back** goes back a step (and exits from step 1).
 
-### 5. Build, install, run
-```sh
-./deploy.sh
-```
-This builds the app, signs it with the `SamsungProfile` certificate, installs it on the TV at `192.168.1.138` and launches it. To change either, set them when you run it: `TV_IP=… CERT=… ./deploy.sh`. The app also shows up in the TV's Apps list.
+## Status
 
-Things to know:
-- The TV won't install a `.wgt` file with a space in its name. `deploy.sh` renames it to `FrescoTV.wgt`.
-- If `sdb connect` fails even though the TV is on, the `sdb` process on the Mac is stuck. Run `sdb kill-server; pkill -f 'sdb fork-server'` and connect again. `deploy.sh` does this for you.
-- The certificate only works on this TV (device ID `ZPCO5IKJ4G4ZS`) and expires on 2027-12-28.
+- ✅ Describe → style → generate → full-screen result
+- ⏳ **Save to Art Mode** is a placeholder. Frame TVs take uploads over a local WebSocket (`com.samsung.art-app`, port 8002) plus a raw TCP transfer, which a web app can't open. That needs a small helper on the local network. See [samsung-tv-ws-api](https://github.com/NickWaterton/samsung-tv-ws-api).
 
-### Debugging
-Tizen Studio: right-click the project → **Debug As → Tizen Web Application** to open Chrome DevTools on the TV.
-CLI: `sdb shell 0 debug FrscoTV001.FrescoTV` prints a port. Run `sdb forward tcp:<port> tcp:<port>`, then open `chrome://inspect`.
+## One-time TV setup (already done for this TV)
+
+1. **Tizen Studio** (CLI) in `~/tizen-studio`, with the packages `cert-add-on`, `Certificate-Manager`, `TV-SAMSUNG-Public-WebAppDevelopment` and `TV-SAMSUNG-Extension-Tools`.
+2. **Developer Mode:** Apps → App Settings → press **123** on the remote → type `12345` → On, with Host PC IP set to the Mac's IP. Then hold the power button until the TV restarts.
+3. **Certificate:** Certificate Manager → Samsung → TV → profile `SamsungProfile`, with this TV's device ID (`sdb shell 0 getduid` returns `ZPCO5IKJ4G4ZS`). It expires on 2027-12-28.
+
+Gotchas:
+- The TV won't install a `.wgt` file with a space in its name. `deploy.sh` renames it.
+- If `sdb connect` fails while the TV is on, `sdb` on the Mac is stuck. Run `sdb kill-server; pkill -f 'sdb fork-server'`. `deploy.sh` does this for you.
+- Debug on the TV: `sdb shell 0 debug FrscoTV001.FrescoTV`, then `sdb forward tcp:<port> tcp:<port>`, then open `chrome://inspect`.
