@@ -1,6 +1,6 @@
 import { generateImage } from 'ai';
 import { buildEditPrompt } from './_styles.js';
-import { checkKey, cleanText, error, imageResponse, preflight, readJson } from './_http.js';
+import { checkKey, cleanText, error, imageResponse, preflight, readJson, runImageCall } from './_http.js';
 
 // POST /api/edit  { image: base64 JPEG/PNG (no data: prefix), instruction, style }
 //   ->  edited image bytes, same style and composition.
@@ -27,15 +27,14 @@ export async function POST(request: Request) {
   const source = Buffer.from(body.image, 'base64');
   if (!source.length || source.length > MAX_IMAGE_BYTES) return error(400, 'image must be under 3 MB');
 
-  try {
-    const { image } = await generateImage({
+  const style = String(body.style);
+  const result = await runImageCall('Image edit', { style, instruction }, () =>
+    generateImage({
       model: MODEL,
       prompt: { text: prompt, images: [new Uint8Array(source)] },
       aspectRatio: '16:9',
-    });
-    return imageResponse(image);
-  } catch (err) {
-    console.error('edit failed', err);
-    return error(502, 'Image edit failed');
-  }
+      maxRetries: 0,
+    }),
+  );
+  return result instanceof Response ? result : imageResponse(result.image);
 }

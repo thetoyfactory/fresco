@@ -1,6 +1,6 @@
 import { generateImage } from 'ai';
 import { buildPrompt } from './_styles.js';
-import { checkKey, cleanText, error, imageResponse, preflight, readJson } from './_http.js';
+import { checkKey, cleanText, error, imageResponse, preflight, readJson, runImageCall } from './_http.js';
 
 // POST /api/generate  { prompt, style }  ->  image bytes (16:9)
 // AI Gateway auth is automatic on Vercel (OIDC).
@@ -22,11 +22,9 @@ export async function POST(request: Request) {
   const prompt = buildPrompt(subject, typeof body.style === 'string' ? body.style : '');
   if (!prompt) return error(400, 'Unknown style');
 
-  try {
-    const { image } = await generateImage({ model: MODEL, prompt, aspectRatio: '16:9' });
-    return imageResponse(image);
-  } catch (err) {
-    console.error('generateImage failed', err);
-    return error(502, 'Image generation failed');
-  }
+  const style = String(body.style);
+  const result = await runImageCall('Image generation', { style, prompt: subject }, () =>
+    generateImage({ model: MODEL, prompt, aspectRatio: '16:9', maxRetries: 0 }),
+  );
+  return result instanceof Response ? result : imageResponse(result.image);
 }
