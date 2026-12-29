@@ -57,7 +57,7 @@ Remote: the arrows move, **OK** selects or opens the TV keyboard, and **Back** g
 
 ## Status
 
-- ✅ Describe (typed) → 12 styles → generate → full screen → typed touch-ups
+- ✅ Describe (typed) → 18 styles → generate → full screen → typed touch-ups
 - ⏳ **Save to Art Mode** is a placeholder. The Frame's art service (`com.samsung.art-app`) only answers on its TLS port 8002, and the TV's own web engine rejects that self-signed certificate. On port 8001 it accepts the connection but ignores requests. Saving will probably need a small helper on the local network. See [samsung-tv-ws-api](https://github.com/NickWaterton/samsung-tv-ws-api).
 - ✖ **Voice input was tried and dropped.** The TV's `SpeechRecognition` is a stub that returns no text, and the remote's mic button belongs to Bixby. Recording the built-in mic and transcribing it in the cloud worked, but typing was more reliable.
 
