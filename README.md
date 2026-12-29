@@ -1,10 +1,12 @@
 # Fresco
 
-Make AI art on a Samsung Frame TV. Type what you want, pick one of 12 styles, and Fresco paints it. Then touch it up with a short typed edit.
+Make AI art on a Samsung Frame TV. Type what you want, pick one of 18 styles, and Fresco paints it. Then touch it up with a short typed edit.
 
-```
-1 Describe  →  2 Style  →  3 Frame   [ save · edit · start again ]
-```
+| 1 · Describe | 2 · Style |
+|---|---|
+| ![Describe: type what to paint with the TV keyboard](docs/screenshots/1-describe.jpg) | ![Style: pick one of 18 styles](docs/screenshots/2-style.jpg) |
+| **3 · Frame** | **Edit** |
+| ![Frame: the painting full screen, with Save, Edit and Start again](docs/screenshots/3-frame.jpg) | ![Edit: type a small change to the painting](docs/screenshots/4-edit.jpg) |
 
 ## How it fits together
 
