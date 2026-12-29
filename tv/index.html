@@ -16,13 +16,16 @@
         </ol>
     </header>
 
-    <!-- Step 1: describe -->
+    <!-- Step 1: describe (typed with the TV keyboard) -->
     <section id="step-1" class="step">
         <h1>What should we paint?</h1>
-        <input id="prompt" type="text" maxlength="300" autocomplete="off"
-               placeholder="a lighthouse in a storm at dusk" data-nav>
-        <button id="to-styles" class="btn primary" data-nav>Next →</button>
-        <p class="hint">Press <b>OK</b> on the box to type, then <b>Next</b>.</p>
+        <p id="subject" class="subject-big"></p>
+        <input id="prompt" type="text" maxlength="300" autocomplete="off" placeholder="a lighthouse in a storm at dusk">
+        <div class="actions">
+            <button id="type" class="btn primary">Type what to paint</button>
+            <button id="to-styles" class="btn primary">Next →</button>
+        </div>
+        <p id="hint-1" class="hint"></p>
     </section>
 
     <!-- Step 2: pick a style -->
@@ -30,30 +33,40 @@
         <h1>Pick a style</h1>
         <p class="subject" id="subject-echo"></p>
         <div id="style-grid" class="grid"></div>
-        <p class="hint">Arrows to move, <b>OK</b> to paint, <b>Back</b> to edit.</p>
+        <p class="hint">Arrows to move, <b>OK</b> to paint, <b>Back</b> to change the words.</p>
     </section>
 
     <!-- Step 3: the artwork -->
     <section id="step-3" class="step">
+        <img id="artwork" alt="">
         <div id="painting" class="painting">
-            <div class="spinner"></div>
             <p id="painting-text">Painting…</p>
-            <p id="painting-timer" class="hint">0s</p>
+            <div class="progress"><div id="progress-bar"></div></div>
         </div>
         <div id="failed" class="failed">
             <h1>That didn't work</h1>
             <p id="failed-text" class="hint"></p>
             <div class="actions">
-                <button id="retry" class="btn primary" data-nav>Try again</button>
-                <button id="failed-back" class="btn" data-nav>Change style</button>
+                <button id="retry" class="btn primary">Try again</button>
+                <button id="failed-back" class="btn">Go back</button>
             </div>
         </div>
-        <img id="artwork" alt="">
         <div id="result-bar" class="result-bar">
             <p id="result-caption"></p>
-            <div class="actions">
-                <button id="save" class="btn primary" data-nav>Save to Art Mode</button>
-                <button id="again" class="btn" data-nav>Start again</button>
+            <input id="edit-input" class="edit-input" type="text" maxlength="200" autocomplete="off" placeholder="A small change, like “make the sky pink”">
+            <div class="actions round-actions">
+                <button id="save" class="round primary">
+                    <svg viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg>
+                    <span class="label">Save to Art Mode</span>
+                </button>
+                <button id="edit" class="round">
+                    <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    <span class="label">Edit</span>
+                </button>
+                <button id="again" class="round">
+                    <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.6L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.6L20 16"/><path d="M20 21v-5h-5"/></svg>
+                    <span class="label">Start again</span>
+                </button>
             </div>
         </div>
     </section>

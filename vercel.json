@@ -3,6 +3,7 @@
   "buildCommand": "",
   "outputDirectory": "tv",
   "functions": {
-    "api/generate.ts": { "maxDuration": 120 }
+    "api/generate.ts": { "maxDuration": 120 },
+    "api/edit.ts": { "maxDuration": 120 }
   }
 }
