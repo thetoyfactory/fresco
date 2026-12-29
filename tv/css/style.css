@@ -24,7 +24,7 @@ header {
     z-index: 2;
     transition: opacity 0.3s;
 }
-.logo { font-size: 48px; font-weight: 300; letter-spacing: 0.08em; }
+.logo { height: 80px; margin-left: -12px; }
 .steps { display: flex; gap: 48px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .steps li { font-size: 28px; color: var(--muted); counter-increment: step; }
 .steps li::before {
