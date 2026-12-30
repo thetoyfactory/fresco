@@ -1,6 +1,7 @@
 import { generateImage } from 'ai';
 import { buildPrompt } from './_styles.js';
-import { checkKey, cleanText, error, imageResponse, preflight, readJson, runImageCall } from './_http.js';
+import { checkKey, cleanText, error, imageResponse, preflight, readJson, runImageCall, saveInBackground } from './_http.js';
+import { newId, saveVersion } from './_store.js';
 
 // POST /api/generate  { prompt, style }  ->  image bytes (16:9)
 // AI Gateway auth is automatic on Vercel (OIDC).
@@ -26,5 +27,13 @@ export async function POST(request: Request) {
   const result = await runImageCall('Image generation', { style, prompt: subject }, () =>
     generateImage({ model: MODEL, prompt, aspectRatio: '16:9', maxRetries: 0 }),
   );
-  return result instanceof Response ? result : imageResponse(result.image);
+  if (result instanceof Response) return result;
+
+  // A first painting starts a new artwork (version 1).
+  const ids = { artworkId: newId(), versionId: newId() };
+  const headers = saveInBackground(() => saveVersion({
+    ...ids, parent: null, kind: 'paint', text: subject, style,
+    image: result.image.uint8Array, mediaType: result.image.mediaType,
+  }), ids);
+  return imageResponse(result.image, headers);
 }

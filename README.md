@@ -2,6 +2,8 @@
 
 Make AI art on a Samsung Frame TV. Type what you want, pick one of 18 styles, and Fresco paints it. Then touch it up with a short typed edit.
 
+Every painting and edit is saved. The **Gallery** shows each artwork's story: a film strip of its versions with the prompt that made each one, and **▶ Play** replays how it grew. You can edit any version, which branches the story.
+
 | 1 · Describe | 2 · Style |
 |---|---|
 | ![Describe: type what to paint with the TV keyboard](docs/screenshots/1-describe.jpg) | ![Style: pick one of 18 styles](docs/screenshots/2-style.jpg) |
@@ -12,8 +14,9 @@ Make AI art on a Samsung Frame TV. Type what you want, pick one of 18 styles, an
 
 ```
 TV app (tv/)  ── POST /api/generate {prompt, style} ──────────►  Vercel functions (api/)  ──►  Vercel AI Gateway
-              ── POST /api/edit {image, instruction, style} ──►                                (bfl/flux-3.1-image)
-              ◄────────────────── image bytes (16:9) ──────────────────────────────────────
+              ── POST /api/edit {image | imageUrl, instruction, style, artworkId, parent} ──►   (bfl/flux-3.1-image)
+              ◄────────────────── image bytes (16:9) + x-fresco-artwork / x-fresco-version ──────
+              ── GET /api/artworks[?id=] ──────────────────────►  Vercel Blob (history)
 ```
 
 | Path | What it is |
@@ -21,7 +24,9 @@ TV app (tv/)  ── POST /api/generate {prompt, style} ────────
 | `tv/` | Tizen web app: `index.html`, `css/`, `js/main.js` (wizard, remote control, API calls), `js/styles.js` (style list), `img/` |
 | `tv/js/config.js` | **Git-ignored.** API URL and key for the TV build. Copy it from `config.example.js`. |
 | `api/generate.ts` | Text + style → image |
-| `api/edit.ts` | Image + short instruction → edited image in the same style |
+| `api/edit.ts` | Image (or a saved version's URL) + short instruction → edited image in the same style |
+| `api/artworks.ts` | Gallery list, or one artwork with all its versions |
+| `api/_store.ts` | Saving and reading history in Vercel Blob |
 | `api/_styles.ts` | Style id → prompt text. The ids must match `tv/js/styles.js`. |
 | `api/_http.ts` | Shared bits: CORS, `x-fresco-key` check, responses |
 | `deploy.sh` | Packages `tv/`, signs it, and installs and launches it on the TV |
@@ -34,6 +39,7 @@ Vercel serves `tv/` as a website too (`outputDirectory`), so the same UI runs in
 Environment variables:
 
 - `FRESCO_API_KEY` (required): shared secret. The TV sends it as `x-fresco-key`.
+- `BLOB_READ_WRITE_TOKEN` (set by connecting a Blob store): where artworks are saved.
 - `IMAGE_MODEL` (optional): defaults to `bfl/flux-3.1-image`, which takes about 5–6 s and costs about $0.015 per image.
 
 AI Gateway signs in automatically on Vercel (OIDC). Image models need AI Gateway credits; the free tier doesn't include them.
@@ -46,6 +52,20 @@ vercel deploy --prod
 
 Web preview: open `https://<your-deployment>/?key=<FRESCO_API_KEY>` once. The key is saved in localStorage. Arrow keys, Enter and Esc stand in for the remote.
 
+## History
+
+An **artwork** is a story. Version 1 is the first painting, and every edit adds a version that records which version it was made from. Editing an older version branches the story, and the TV shows "from #2".
+
+Saving happens after the image is sent (`waitUntil`), so it never slows the TV down. Every file is written once and never changed, because Blob's CDN cache can serve stale copies of a file that gets overwritten:
+
+```
+art/<artwork>/versions/<ms>-<version>.json   one version: text, parent, style, image + thumb URLs
+art/<artwork>/<version>-<random>.jpg         the image (random suffix, so the URL can't be guessed)
+art/<artwork>/<version>-thumb-<random>.jpg   480px thumbnail
+```
+
+Histories and the gallery are built by listing these files. The store is public-read so the TV can show images directly. Image URLs can't be guessed, and the gallery list needs the API key.
+
 ## TV app
 
 ```sh
@@ -53,11 +73,12 @@ cp tv/js/config.example.js tv/js/config.js   # fill in apiUrl + apiKey
 TV_IP=<tv ip> CERT=<certificate profile> ./deploy.sh
 ```
 
-Remote: the arrows move, **OK** selects or opens the TV keyboard, and **Back** goes back a step (from step 1 it exits).
+Remote: the arrows move, **OK** selects or opens the TV keyboard, and **Back** goes back a step (from step 1 it exits). In a story, Left/Right moves through the versions, Down reaches Play / Edit this one / Save, and any key stops Play.
 
 ## Status
 
 - ✅ Describe (typed) → 18 styles → generate → full screen → typed touch-ups
+- ✅ History: gallery, film strip per artwork, Play, edit any version (branches)
 - ⏳ **Save to Art Mode** is a placeholder. The Frame's art service (`com.samsung.art-app`) only answers on its TLS port 8002, and the TV's own web engine rejects that self-signed certificate. On port 8001 it accepts the connection but ignores requests. Saving will probably need a small helper on the local network. See [samsung-tv-ws-api](https://github.com/NickWaterton/samsung-tv-ws-api).
 - ✖ **Voice input was tried and dropped.** The TV's `SpeechRecognition` is a stub that returns no text, and the remote's mic button belongs to Bixby. Recording the built-in mic and transcribing it in the cloud worked, but typing was more reliable.
 

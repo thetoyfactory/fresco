@@ -1,9 +1,12 @@
+import { waitUntil } from '@vercel/functions';
+
 // Shared helpers for the API routes.
 
 export const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers': 'content-type, x-fresco-key',
+  'access-control-expose-headers': 'x-fresco-artwork, x-fresco-version',
   'access-control-max-age': '86400',
 };
 
@@ -59,10 +62,17 @@ export async function runImageCall<T>(
   }
 }
 
-export function imageResponse(image: { uint8Array: Uint8Array; mediaType?: string }) {
+export function imageResponse(image: { uint8Array: Uint8Array; mediaType?: string }, headers: Record<string, string> = {}) {
   return new Response(Buffer.from(image.uint8Array), {
-    headers: { ...CORS, 'content-type': image.mediaType ?? 'image/png', 'cache-control': 'no-store' },
+    headers: { ...CORS, 'content-type': image.mediaType ?? 'image/png', 'cache-control': 'no-store', ...headers },
   });
+}
+
+// Saves a new version in the background (after the image is sent), so saving
+// never slows the TV down. Returns the headers that tell the TV its ids.
+export function saveInBackground(save: () => Promise<unknown>, ids: { artworkId: string; versionId: string }) {
+  waitUntil(save().catch((err) => console.error('saving artwork failed', { ...ids, error: (err as Error)?.message })));
+  return { 'x-fresco-artwork': ids.artworkId, 'x-fresco-version': ids.versionId };
 }
 
 export function cleanText(value: unknown, max: number): string | null {

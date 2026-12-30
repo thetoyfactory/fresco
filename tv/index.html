@@ -24,6 +24,7 @@
         <div class="actions">
             <button id="type" class="btn primary">Type what to paint</button>
             <button id="to-styles" class="btn primary">Next →</button>
+            <button id="gallery-btn" class="btn">Gallery</button>
         </div>
         <p id="hint-1" class="hint"></p>
     </section>
@@ -63,12 +64,51 @@
                     <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
                     <span class="label">Edit</span>
                 </button>
+                <button id="history" class="round">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 6v12M17 6v12M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>
+                    <span class="label">History</span>
+                </button>
                 <button id="again" class="round">
                     <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.6L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.6L20 16"/><path d="M20 21v-5h-5"/></svg>
                     <span class="label">Start again</span>
                 </button>
             </div>
         </div>
+    </section>
+
+    <!-- Gallery: every artwork, newest first -->
+    <section id="step-gallery" class="step">
+        <h1>Gallery</h1>
+        <div class="gallery-window"><div id="gallery-grid" class="gallery-grid"></div></div>
+        <p id="gallery-hint" class="hint"></p>
+    </section>
+
+    <!-- Story: one artwork's versions, oldest to newest. Two image layers crossfade. -->
+    <section id="step-story" class="step">
+        <img id="story-a" class="story-img" alt="">
+        <img id="story-b" class="story-img" alt="">
+        <div class="story-bar">
+            <div class="story-text">
+                <p id="story-title" class="story-title"></p>
+                <p id="story-caption" class="story-caption"></p>
+                <div class="strip-window"><div id="story-strip" class="strip"></div></div>
+            </div>
+            <div class="actions round-actions">
+                <button id="play" class="round primary">
+                    <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <span class="label">Play</span>
+                </button>
+                <button id="story-edit" class="round">
+                    <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    <span class="label">Edit this one</span>
+                </button>
+                <button id="story-save" class="round">
+                    <svg viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg>
+                    <span class="label">Save to Art Mode</span>
+                </button>
+            </div>
+        </div>
+        <p id="play-caption" class="play-caption"></p>
     </section>
 
     <div id="toast" class="toast"></div>
