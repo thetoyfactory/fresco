@@ -111,7 +111,9 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
 /* Which controls show in each step-1 mode: idle | typing | ready */
 #to-styles { display: none; }
 #step-1[data-mode="ready"] #to-styles { display: block; }
-#step-1[data-mode="ready"] #gallery-btn { display: none; }
+#step-1[data-mode="typing"] #gallery-btn { display: none; }
+/* Gallery: a round button in the bottom-left corner of step 1 */
+.round.corner { position: absolute; left: 96px; bottom: 120px; }
 #step-1[data-mode="typing"] .subject-big,
 #step-1[data-mode="typing"] .actions { display: none; }
 #step-1[data-mode="typing"] #prompt { display: block; }

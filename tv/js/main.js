@@ -74,8 +74,9 @@
     // arrow keys move the way the layout looks. Keep in sync with index.html.
     function focusables() {
         if (state.step === 1) {
-            if (state.mode === 'idle') return [el.type, el.galleryBtn];
-            if (state.mode === 'ready') return [el.type, el.toStyles];
+            // Gallery sits in the bottom-left corner, so it comes first (Left reaches it).
+            if (state.mode === 'idle') return [el.galleryBtn, el.type];
+            if (state.mode === 'ready') return [el.galleryBtn, el.type, el.toStyles];
             return [];
         }
         if (state.step === 3) {
@@ -154,6 +155,7 @@
     function goTo(step) {
         state.step = step;
         state.focus = 0;
+        if (step === 1) focusOn(state.mode === 'ready' ? el.toStyles : el.type);
         if (step === 2) el.subjectEcho.textContent = '“' + state.subject + '”';
         render();
     }
@@ -426,8 +428,9 @@
     function galleryKey(code) {
         var g = state.gallery, n = g.items.length, i = g.index;
         if (!n) return false;
-        if (code === KEY.LEFT && i % GALLERY_COLUMNS > 0) i--;
-        else if (code === KEY.RIGHT && i % GALLERY_COLUMNS < GALLERY_COLUMNS - 1 && i < n - 1) i++;
+        // Left/Right run through the whole list, wrapping onto the next/previous row.
+        if (code === KEY.LEFT) i = Math.max(0, i - 1);
+        else if (code === KEY.RIGHT) i = Math.min(n - 1, i + 1);
         else if (code === KEY.UP && i - GALLERY_COLUMNS >= 0) i -= GALLERY_COLUMNS;
         else if (code === KEY.DOWN && i + GALLERY_COLUMNS < n) i += GALLERY_COLUMNS;
         else if (code === KEY.DOWN && Math.floor(i / GALLERY_COLUMNS) < Math.floor((n - 1) / GALLERY_COLUMNS)) i = n - 1;
@@ -438,7 +441,8 @@
         return true;
     }
 
-    // opts.select: version id to show (waits for it if it's still saving).
+    // opts.select: version id to show (waits for it if it's still saving);
+    // without it the story opens at version #1.
     // opts.from: 'gallery' or 'frame', where Back returns to.
     function openStory(artworkId, opts) {
         opts = opts || {};
@@ -458,7 +462,8 @@
                 if (!found && attempts++ < 5) { setTimeout(load, 1200); return; } // still saving
                 if (state.view !== view) return;
                 view.artwork = artwork;
-                view.index = artwork.versions.length - 1;
+                // Start at the first painting, unless a specific version was asked for.
+                view.index = 0;
                 artwork.versions.forEach(function (x, i) { if (x.id === opts.select) view.index = i; });
                 buildStrip();
                 showVersion(view.index);
@@ -612,7 +617,7 @@
 
     // ---- Navigation --------------------------------------------------------
     function back() {
-        if (state.step === 'gallery') { goTo(1); return; }
+        if (state.step === 'gallery') { goTo(1); focusOn(el.galleryBtn); render(); return; }
         if (state.step === 'story') { if (state.playing) stopPlay(); else leaveStory(); return; }
         if (state.step === 3 && state.phase === 'done' && state.returnTo === 'story') {
             openStory(state.story.artworkId, { select: state.story.versionId, from: state.view && state.view.from });
@@ -682,7 +687,9 @@
 
         var list = focusables();
         if (!list.length) return;
-        if (code === KEY.LEFT) state.focus = Math.max(0, state.focus - 1);
+        if (state.step === 1 && code === KEY.DOWN) state.focus = 0;            // down to the Gallery corner
+        else if (state.step === 1 && code === KEY.UP && state.focus === 0) focusOn(state.mode === 'ready' ? el.toStyles : el.type);
+        else if (code === KEY.LEFT) state.focus = Math.max(0, state.focus - 1);
         else if (code === KEY.RIGHT) state.focus = Math.min(list.length - 1, state.focus + 1);
         else if (code === KEY.ENTER) { e.preventDefault(); activate(list[state.focus]); return; }
         else return;
@@ -695,5 +702,6 @@
         b.addEventListener('click', function () { focusOn(b); activate(b); });
     });
 
+    focusOn(el.type);
     render();
 })();
