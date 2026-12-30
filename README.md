@@ -1,6 +1,6 @@
 # Fresco
 
-Make AI art on a Samsung Frame TV. Type what you want, pick one of 38 styles, and Fresco paints it. Then touch it up with a short typed edit.
+Make AI art on a Samsung Frame TV. Type what you want (or press 🎲 for a random idea), pick one of 38 styles (or 🎲 Random), and Fresco paints it. Then touch it up with a short typed edit.
 
 Every painting and edit is saved. The **Gallery** shows each artwork's story: a film strip of its versions with the prompt that made each one, and **▶ Play** replays how it grew. You can edit any version, which branches the story.
 
@@ -26,6 +26,7 @@ TV app (tv/)  ── POST /api/generate {prompt, style} ────────
 | `api/generate.ts` | Text + style → image |
 | `api/edit.ts` | Image (or a saved version's URL) + short instruction → edited image in the same style |
 | `api/artworks.ts` | Gallery list, or one artwork with all its versions |
+| `api/idea.ts` | A short, child-safe idea for the 🎲 Random button (small fast model) |
 | `api/_store.ts` | Saving and reading history in Vercel Blob |
 | `api/log.ts` | The TV app reports its JavaScript errors here ("tv error" in the Vercel logs) |
 | `api/_styles.ts` | Style id → prompt text. The ids must match `tv/js/styles.js`. |
@@ -41,6 +42,7 @@ Environment variables:
 
 - `FRESCO_API_KEY` (required): shared secret. The TV sends it as `x-fresco-key`.
 - `BLOB_READ_WRITE_TOKEN` (set by connecting a Blob store): where artworks are saved.
+- `IDEA_MODEL` (optional): defaults to `anthropic/claude-haiku-5.5`, used for random ideas (about 1 s each).
 - `IMAGE_MODEL` (optional): defaults to `bfl/flux-3.1-image`, which takes about 5–6 s and costs about $0.015 per image.
 
 AI Gateway signs in automatically on Vercel (OIDC). Image models need AI Gateway credits; the free tier doesn't include them.

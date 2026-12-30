@@ -27,7 +27,7 @@
     function $(id) { return document.getElementById(id); }
     var el = {
         step1: $('step-1'), subject: $('subject'), prompt: $('prompt'), hint1: $('hint-1'),
-        type: $('type'), toStyles: $('to-styles'), galleryBtn: $('gallery-btn'),
+        type: $('type'), random: $('random'), toStyles: $('to-styles'), galleryBtn: $('gallery-btn'),
         subjectEcho: $('subject-echo'), grid: $('style-grid'),
         artwork: $('artwork'), painting: $('painting'), paintingText: $('painting-text'), progress: $('progress-bar'),
         failed: $('failed'), failedText: $('failed-text'), retry: $('retry'), failedBack: $('failed-back'),
@@ -43,11 +43,12 @@
     var styles = window.FRESCO_STYLES;
     var state = {
         step: 1,
-        mode: 'idle',        // step 1: 'idle' | 'typing' | 'ready'
+        mode: 'idle',        // step 1: 'idle' | 'typing' | 'thinking' (random idea on its way) | 'ready'
         phase: 'idle',       // step 3: 'painting' | 'editing' (typing a touch-up) | 'failed' | 'done'
         focus: 0,
         subject: '',
-        styleIndex: 0,
+        styleIndex: 0,       // the chosen style
+        cardIndex: 1,        // step 2's cursor: 0 is the Random card, then one card per style
         image: null,         // { blob, url } currently shown
         lastAction: null,    // function to repeat on "Try again"
         lastActionIsEdit: false,
@@ -60,13 +61,24 @@
     };
 
     // ---- Style grid --------------------------------------------------------
+    var randomCard = document.createElement('div');
+    randomCard.className = 'card random-card';
+    randomCard.innerHTML = '<div class="dice-thumb"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle class="dot" cx="8.5" cy="8.5" r="1.4"/><circle class="dot" cx="15.5" cy="8.5" r="1.4"/><circle class="dot" cx="12" cy="12" r="1.4"/><circle class="dot" cx="8.5" cy="15.5" r="1.4"/><circle class="dot" cx="15.5" cy="15.5" r="1.4"/></svg></div><span>Random</span>';
+    randomCard.addEventListener('click', function () { state.cardIndex = 0; pickCard(); });
+    el.grid.appendChild(randomCard);
     styles.forEach(function (s, i) {
         var card = document.createElement('div');
         card.className = 'card';
         card.innerHTML = '<img src="' + s.thumb + '" alt=""><span>' + s.label + '</span>';
-        card.addEventListener('click', function () { state.styleIndex = i; paint(); });
+        card.addEventListener('click', function () { state.cardIndex = i + 1; pickCard(); });
         el.grid.appendChild(card);
     });
+
+    // OK on a card: the Random card picks a style by chance.
+    function pickCard() {
+        state.styleIndex = state.cardIndex === 0 ? Math.floor(Math.random() * styles.length) : state.cardIndex - 1;
+        paint();
+    }
     var cards = el.grid.children;
 
     // ---- Focus -------------------------------------------------------------
@@ -75,8 +87,8 @@
     function focusables() {
         if (state.step === 1) {
             // Gallery sits in the bottom-left corner, so it comes first (Left reaches it).
-            if (state.mode === 'idle') return [el.galleryBtn, el.type];
-            if (state.mode === 'ready') return [el.galleryBtn, el.type, el.toStyles];
+            if (state.mode === 'idle') return [el.galleryBtn, el.type, el.random];
+            if (state.mode === 'ready') return [el.galleryBtn, el.type, el.random, el.toStyles];
             return [];
         }
         if (state.step === 3) {
@@ -110,6 +122,7 @@
         el.hint1.innerHTML = {
             idle: 'Press <b>OK</b> to open the keyboard.',
             typing: 'Type, then press <b>Done</b> on the keyboard.',
+            thinking: 'Thinking of something…',
             ready: 'Choose <b>Next</b> to pick a style.'
         }[state.mode];
 
@@ -127,12 +140,15 @@
         // Focus ring
         document.querySelectorAll('.focused').forEach(function (e) { e.classList.remove('focused'); });
         if (state.step === 2) {
-            cards[state.styleIndex].classList.add('focused');
+            cards[state.cardIndex].classList.add('focused');
             // Keep the focused row on screen: scroll so it's the middle row when possible.
             var rowPx = cards[GRID_COLUMNS].offsetTop - cards[0].offsetTop;
-            var row = Math.floor(state.styleIndex / GRID_COLUMNS), lastRow = Math.floor((styles.length - 1) / GRID_COLUMNS);
+            var row = Math.floor(state.cardIndex / GRID_COLUMNS), lastRow = Math.floor((cards.length - 1) / GRID_COLUMNS);
             var top = Math.max(0, Math.min(row - 1, lastRow - 2));
             el.grid.style.transform = 'translateY(' + (-top * rowPx) + 'px)';
+            // Fade the edge where more styles are hidden, so it's clear the list goes on.
+            el.grid.parentNode.classList.toggle('more-below', top + 2 < lastRow);
+            el.grid.parentNode.classList.toggle('more-above', top > 0);
         } else if (state.step === 'gallery' || state.step === 'story') {
             renderBrowse();
         } else {
@@ -161,6 +177,7 @@
         state.step = step;
         state.focus = 0;
         if (step === 1) focusOn(state.mode === 'ready' ? el.toStyles : el.type);
+        if (step === 2) state.cardIndex = state.styleIndex + 1;
         if (step === 2) el.subjectEcho.textContent = '“' + state.subject + '”';
         render();
     }
@@ -182,6 +199,27 @@
         state.mode = state.subject ? 'ready' : 'idle';
         focusOn(state.subject ? el.toStyles : el.type);
         render();
+    }
+
+    // A short, child-safe idea from the server. Focus stays on Random so it's
+    // easy to press again for another one.
+    function randomIdea() {
+        if (state.mode === 'thinking') return;
+        var before = state.mode;
+        state.mode = 'thinking';
+        render();
+        getJson('/idea').then(function (body) {
+            state.subject = body.prompt;
+            el.prompt.value = body.prompt;
+            state.mode = 'ready';
+            focusOn(el.random);
+            render();
+        }, function (err) {
+            state.mode = before;
+            focusOn(el.random);
+            render();
+            toast(err.message);
+        });
     }
 
     function startEditTyping() {
@@ -405,9 +443,11 @@
                 // Load thumbnails for the rows on screen and just below.
                 if (!img.src && r >= row - 1 && r <= row + 2) img.src = img.dataset.src;
             }
-            el.galleryGrid.style.transform = 'translateY(' + (-Math.max(0, row - 1) * GALLERY_ROW_PX) + 'px)';
+            var topRow = Math.max(0, row - 1), lastGalleryRow = Math.floor((cardsEls.length - 1) / GALLERY_COLUMNS);
+            el.galleryGrid.style.transform = 'translateY(' + (-topRow * GALLERY_ROW_PX) + 'px)';
+            el.galleryGrid.parentNode.classList.toggle('more-below', topRow + 1 < lastGalleryRow);
             if (g.items.length) {
-                el.galleryHint.innerHTML = plural(g.items.length, 'artwork') + '. <b>OK</b> to open, <b>Back</b> to go back.';
+                el.galleryHint.textContent = plural(g.items.length, 'artwork');
             } else if (el.galleryHint.textContent !== 'Loading…') {
                 el.galleryHint.innerHTML = 'Nothing here yet. Paint something and it will show up here.';
             }
@@ -653,6 +693,7 @@
     function activate(target) {
         if (target === el.type) startTyping();
         else if (target === el.toStyles) goTo(2);
+        else if (target === el.random) randomIdea();
         else if (target === el.galleryBtn) openGallery();
         else if (target === el.history) openStory(state.story && state.story.artworkId, { select: state.story && state.story.versionId, from: 'frame' });
         else if (target === el.edit) startEditTyping();
@@ -680,16 +721,16 @@
         if (code === KEY.BACK || code === KEY.ESC) { e.preventDefault(); back(); return; }
 
         if (state.step === 2) {
-            var i = state.styleIndex;
+            var i = state.cardIndex, n = cards.length;
             // Left/Right run through the whole list, wrapping onto the next/previous row.
             if (code === KEY.LEFT) i = Math.max(0, i - 1);
-            else if (code === KEY.RIGHT) i = Math.min(styles.length - 1, i + 1);
+            else if (code === KEY.RIGHT) i = Math.min(n - 1, i + 1);
             else if (code === KEY.UP && i - GRID_COLUMNS >= 0) i -= GRID_COLUMNS;
-            else if (code === KEY.DOWN) i = Math.min(i + GRID_COLUMNS, styles.length - 1);
-            else if (code === KEY.ENTER) { e.preventDefault(); paint(); return; }
+            else if (code === KEY.DOWN) i = Math.min(i + GRID_COLUMNS, n - 1);
+            else if (code === KEY.ENTER) { e.preventDefault(); pickCard(); return; }
             else return;
             e.preventDefault();
-            state.styleIndex = i;
+            state.cardIndex = i;
             render();
             return;
         }
@@ -710,7 +751,7 @@
     });
 
     // Mouse/touch for the web preview.
-    [el.type, el.toStyles, el.galleryBtn, el.edit, el.history, el.again, el.retry, el.failedBack].forEach(function (b) {
+    [el.type, el.random, el.toStyles, el.galleryBtn, el.edit, el.history, el.again, el.retry, el.failedBack].forEach(function (b) {
         b.addEventListener('click', function () { focusOn(b); activate(b); });
     });
 

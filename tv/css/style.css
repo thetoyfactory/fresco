@@ -55,6 +55,13 @@ body.browsing .steps { display: none; }
 .step.active { display: flex; }
 
 h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
+/* Page titles live in the header row, between the logo and the step dots. */
+#step-2 h1, #step-gallery h1 {
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 140px; line-height: 140px; margin: 0;
+    font-size: 52px; text-align: center;
+    pointer-events: none;
+}
 .hint { font-size: 30px; color: var(--muted); margin-top: 40px; }
 .hint b { color: #f4efe6; font-weight: 500; }
 
@@ -112,6 +119,8 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
 #to-styles { display: none; }
 #step-1[data-mode="ready"] #to-styles { display: block; }
 #step-1[data-mode="typing"] #gallery-btn { display: none; }
+#step-1[data-mode="thinking"] .subject-big { opacity: 0.4; }
+#hint-1 { position: absolute; left: 0; right: 0; bottom: 162px; margin: 0; text-align: center; }
 /* Gallery: a round button in the bottom-left corner of step 1 */
 .round.corner { position: absolute; left: 96px; bottom: 120px; }
 #step-1[data-mode="typing"] .subject-big,
@@ -119,7 +128,7 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
 #step-1[data-mode="typing"] #prompt { display: block; }
 
 /* ---- Step 2 ---- */
-.step h1 + .subject { margin: -28px 0 40px; font-size: 34px; color: var(--muted); font-style: italic; }
+.step h1 + .subject { margin: 0 0 20px; font-size: 34px; color: var(--muted); font-style: italic; }
 .grid {
     display: grid;
     grid-template-columns: repeat(6, 240px);
@@ -130,7 +139,12 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
    padding leaves room for the focused card's ring (~22px) and is smaller than
    the 28px row gap, so the hidden rows never peek in. Fixed height: don't let
    the column layout squeeze it. */
-.grid-window { height: 680px; flex-shrink: 0; overflow: hidden; padding: 24px 30px; margin: -24px 0; }
+.grid-window { height: 780px; flex-shrink: 0; overflow: hidden; padding: 24px 30px; margin: -24px 0; }
+/* The peek: the top of the next row shows, fading out, so it's clear there's more. */
+.grid-window.more-below {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 150px), transparent calc(100% - 10px));
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 150px), transparent calc(100% - 10px));
+}
 .card {
     border-radius: 16px;
     overflow: hidden;
@@ -141,9 +155,16 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
 .card img { display: block; width: 240px; height: 140px; object-fit: cover; }
 .card span { display: block; padding: 10px 12px; font-size: 26px; text-align: center; white-space: nowrap; }
 .card.focused { transform: scale(1.08); }
-#step-2 { padding-top: 140px; }
-#step-2 h1 { margin: 0 0 32px; }
-#step-2 .hint { margin-top: 28px; }
+.dice-thumb {
+    width: 240px; height: 140px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #e0b062, #c9714f 55%, #5a8fa3);
+    color: #1b1a17;
+}
+.dice-thumb svg { width: 84px; height: 84px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+svg .dot { fill: currentColor; stroke: none; }
+#step-2 { padding-top: 130px; }
+#step-2 .hint { position: absolute; left: 0; right: 0; bottom: 36px; margin: 0; text-align: center; }
 
 /* ---- Step 3 ---- */
 #step-3 { padding: 0; justify-content: center; }
@@ -232,10 +253,14 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
 .round.focused .label { opacity: 1; }
 
 /* ---- Gallery ---- */
-#step-gallery { padding-top: 140px; }
-#step-gallery h1 { margin: 0 0 24px; }
+#step-gallery { padding-top: 130px; }
+.gallery-count { width: 1708px; margin: 0 0 -20px; text-align: right; font-size: 28px; color: var(--muted); }
 /* Padding leaves room for the focused card: it grows 6% and its ring sits 14px outside it. */
-.gallery-window { width: 1788px; height: 680px; overflow: hidden; padding: 40px; margin-top: -26px; }
+.gallery-window { width: 1788px; height: 820px; flex-shrink: 0; overflow: hidden; padding: 40px; margin-top: -10px; }
+.gallery-window.more-below {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 160px), transparent calc(100% - 20px));
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 160px), transparent calc(100% - 20px));
+}
 .gallery-grid {
     display: grid;
     grid-template-columns: repeat(4, 400px);
@@ -251,7 +276,6 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
     font-size: 22px; background: rgba(0, 0, 0, 0.65);
 }
 .art-card.focused { transform: scale(1.06); }
-#gallery-hint { margin-top: 0; }
 
 /* ---- Story: one artwork's versions ---- */
 #step-story { padding: 0; }
@@ -289,21 +313,21 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
 
 /* Play: the painting grows version by version, the prompts tell the story */
 .play-caption {
-    position: absolute; left: 50%; bottom: 96px;
+    position: absolute; left: 50%; bottom: 56px;
     transform: translateX(-50%);
-    max-width: 1500px; margin: 0;
-    padding: 24px 48px; border-radius: 24px;
-    font-size: 52px; text-align: center;
+    max-width: 1200px; margin: 0;
+    padding: 14px 32px; border-radius: 18px;
+    font-size: 34px; text-align: center;
     background: rgba(0, 0, 0, 0.55);
     opacity: 0; transition: opacity 0.3s;
 }
-.play-caption .step-label { display: block; font-size: 28px; color: var(--accent); margin-bottom: 8px; }
+.play-caption .step-label { display: block; font-size: 22px; color: var(--accent); margin-bottom: 4px; }
 .play-caption.show { opacity: 1; }
 body.playing .story-bar { opacity: 0; }
 body.playing .story-img { transition-duration: 0.5s; }
 /* The jump back to a fork point: quick, and the caption says so */
-.play-caption.rewind { background: rgba(224, 176, 98, 0.85); color: #1b1a17; font-size: 36px; }
-.play-caption.rewind .step-label { color: #1b1a17; margin: 0; font-size: 36px; }
+.play-caption.rewind { background: rgba(224, 176, 98, 0.85); color: #1b1a17; }
+.play-caption.rewind .step-label { color: #1b1a17; margin: 0; font-size: 28px; }
 
 /* ---- Toast ---- */
 .toast {
