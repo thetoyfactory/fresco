@@ -4,7 +4,7 @@
 // random). As progress goes 0 -> 1, the black lines draw in, outer divisions
 // first, then a few blocks fill with colour. Block colours come from the chosen
 // style's thumbnail when it has vivid colours, otherwise Mondrian's own red,
-// yellow and blue. Plain 2D canvas: a few rectangles, crisp and cheap.
+// yellow and blue. Blocks wipe in. Plain 2D canvas: crisp and cheap.
 window.FrescoPaint = (function () {
     'use strict';
 
@@ -89,7 +89,8 @@ window.FrescoPaint = (function () {
         // Colour a few of the blocks (Mondrian leaves most of them white).
         var order = layout.leaves.map(function (l, i) { return i; }).sort(function () { return rand() - 0.5; });
         var fills = order.slice(0, Math.max(2, Math.min(5, Math.round(layout.leaves.length * 0.4)))).map(function (i, k) {
-            return { rect: layout.leaves[i], colour: colours[k % colours.length], dir: rand() < 0.5 ? 'x' : 'y' };
+            var f = { rect: layout.leaves[i], colour: colours[k % colours.length], dir: rand() < 0.5 ? 'x' : 'y' };
+            return f;
         });
         return { lines: layout.lines, fills: fills };
     }
@@ -100,11 +101,10 @@ window.FrescoPaint = (function () {
         ctx.fillRect(0, 0, W, H);
         // Colour blocks fill in during the second half, one after another.
         plan.fills.forEach(function (f, i) {
-            var start = 0.42 + (i / plan.fills.length) * 0.5, a = Math.max(0, Math.min(1, (p - start) / 0.12));
+            var start = 0.38 + (i / plan.fills.length) * 0.42, a = Math.max(0, Math.min(1, (p - start) / 0.2));
             if (!a) return;
-            var r = f.rect, x = r.x * W, y = r.y * H, w = r.w * W, h = r.h * H;
-            ctx.fillStyle = f.colour;
-            if (f.dir === 'x') ctx.fillRect(x, y, w * ease(a), h); else ctx.fillRect(x, y + h * (1 - ease(a)), w, h * ease(a));
+            var r = f.rect;
+            fillBlock(f, r.x * W, r.y * H, r.w * W, r.h * H, a);
         });
         // Lines draw in during the first half, outer divisions first.
         ctx.strokeStyle = INK;
@@ -119,12 +119,16 @@ window.FrescoPaint = (function () {
             ctx.lineTo((l.x1 + (l.x2 - l.x1) * e) * W, (l.y1 + (l.y2 - l.y1) * e) * H);
             ctx.stroke();
         });
-        // Frame edge
-        ctx.lineWidth = lw * 0.9;
-        ctx.strokeRect(lw * 0.45, lw * 0.45, W - lw * 0.9, H - lw * 0.9);
     }
 
     function ease(t) { return 1 - Math.pow(1 - t, 3); }
+
+    // Colour one block in (a = 0..1): a wipe across or up.
+    function fillBlock(f, x, y, w, h, a) {
+        var e = ease(a);
+        ctx.fillStyle = f.colour;
+        if (f.dir === 'x') ctx.fillRect(x, y, w * e, h); else ctx.fillRect(x, y + h * (1 - e), w, h * e);
+    }
 
     function frame() {
         // Follow the real progress smoothly, so steps never jump.
@@ -143,6 +147,93 @@ window.FrescoPaint = (function () {
         shown = 0;
         frame();
         return true;
+    }
+
+    function stop() {
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+    }
+
+    return { init: init, start: start, stop: stop };
+})();
+
+// Edit progress: the painting itself, in the frame, with a very subtle shader:
+// a faint slow ripple and a soft band of light gliding across now and then,
+// like light catching a varnished canvas. Falls back to the still image.
+window.FrescoShimmer = (function () {
+    'use strict';
+
+    var VERT = 'attribute vec2 p; varying vec2 vUv;' +
+        'void main() { vUv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }';
+    var FRAG = 'precision mediump float; varying vec2 vUv; uniform sampler2D uTex; uniform float uTime;' +
+        'void main() {' +
+        '  float t = uTime;' +
+        // A ripple of about a pixel, slowly drifting
+        '  vec2 d = 0.0016 * vec2(sin(vUv.y * 17.0 + t * 1.1), cos(vUv.x * 13.0 + t * 0.9));' +
+        '  vec3 col = texture2D(uTex, vUv + d).rgb;' +
+        // A soft diagonal sheen that crosses every few seconds
+        '  float pos = mod(t * 0.22, 2.6) - 0.6;' +
+        '  float band = exp(-pow((vUv.x + vUv.y * 0.55 - pos) * 5.0, 2.0));' +
+        '  col += 0.07 * band * (0.6 + 0.4 * col);' +
+        '  gl_FragColor = vec4(col, 1.0);' +
+        '}';
+
+    var canvas, gl, ctx2d, tex, uTime, raf = 0, startedAt = 0;
+
+    function init(el) {
+        canvas = el;
+        try {
+            gl = canvas.getContext('webgl', { antialias: false, alpha: false });
+            if (!gl) throw new Error('no webgl');
+            var prog = gl.createProgram();
+            [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].forEach(function (s) {
+                var sh = gl.createShader(s[0]);
+                gl.shaderSource(sh, s[1]);
+                gl.compileShader(sh);
+                if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+                gl.attachShader(prog, sh);
+            });
+            gl.linkProgram(prog);
+            gl.useProgram(prog);
+            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+            var loc = gl.getAttribLocation(prog, 'p');
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+            uTime = gl.getUniformLocation(prog, 'uTime');
+            tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); });
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        } catch (e) {
+            gl = null;
+            ctx2d = canvas.getContext('2d');   // still image instead
+        }
+        return !!(gl || ctx2d);
+    }
+
+    function frame() {
+        gl.uniform1f(uTime, (performance.now() - startedAt) / 1000);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        raf = requestAnimationFrame(frame);
+    }
+
+    // opts: { image }  (an <img> that has loaded)
+    function start(opts) {
+        stop();
+        if (gl) {
+            try {
+                gl.viewport(0, 0, canvas.width, canvas.height);
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, opts.image);
+                startedAt = performance.now();
+                frame();
+                return true;
+            } catch (e) { return false; }   // e.g. an image the browser won't let us read
+        }
+        if (ctx2d) { ctx2d.drawImage(opts.image, 0, 0, canvas.width, canvas.height); return true; }
+        return false;
     }
 
     function stop() {

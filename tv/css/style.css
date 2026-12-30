@@ -132,10 +132,15 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
 #step-1[data-mode="thinking"][data-source="random"] #type,
 #step-1[data-mode="ready"][data-source="typed"] #random { display: none; }
 #step-1[data-mode="typing"] #gallery-btn { display: none; }
+/* Reset (bottom-left) only when there's an idea to clear */
+#reset { display: none; }
+#step-1.has-subject[data-mode="ready"] #reset { display: flex; }
 #step-1[data-mode="thinking"] .subject-big { opacity: 0.4; }
 #hint-1 { position: absolute; left: 0; right: 0; bottom: 162px; margin: 0; text-align: center; }
-/* Gallery: a round button in the bottom-left corner of step 1 */
-.round.corner { position: absolute; left: 96px; bottom: 120px; }
+/* Step 1 corners: Reset bottom-left, Gallery bottom-right */
+.round.corner { position: absolute; bottom: 120px; }
+.round.corner-left { left: 96px; }
+.round.corner-right { right: 96px; }
 #step-1[data-mode="typing"] .subject-big,
 #step-1[data-mode="typing"] .actions { display: none; }
 #step-1[data-mode="typing"] #prompt { display: block; }
@@ -215,15 +220,37 @@ svg .dot { fill: currentColor; stroke: none; }
     transition: filter 0.4s, opacity 0.4s;
 }
 #artwork.show { display: block; }
-/* Painting progress: a small random Mondrian that composes itself */
-#paint-fx {
+/* Painting progress: a small random Mondrian composing itself, framed, beside
+   the "Creating…" text and progress bar. */
+#paint-fx, #edit-fx { display: block; width: 480px; height: 270px; }
+#edit-fx, body.fx-edit #paint-fx { display: none; }
+body.fx-edit #edit-fx { display: block; }
+
+/* Frames: photos of two real antique frames from the Met (CC0), cut out, used
+   as border-images so the carved corners stay intact and only the straight
+   edges stretch to fit. Slice = where the gilding starts in the image; width =
+   the same at 65% scale. */
+.fx-frame {
     display: none;
-    width: 640px; height: 360px;
-    margin-bottom: 40px;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    position: relative;
+    flex: none;
+    border-style: solid;
+    filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6));
 }
-body.fx #paint-fx { display: block; }
-body.fx .progress { display: none; }
+.fx-frame[data-frame="gold"] {
+    border-width: 103px 87px 90px 85px;
+    border-image: url(../img/frames/gold.webp) 158 134 139 130 stretch;
+}
+.fx-frame[data-frame="silver"] {
+    border-width: 104px 77px 88px 99px;
+    border-image: url(../img/frames/silver.webp) 160 119 136 153 stretch;
+}
+.painting-info { display: flex; flex-direction: column; align-items: center; }
+body.fx .painting { flex-direction: row; gap: 72px; text-align: left; max-width: 1640px; }
+body.fx .fx-frame { display: block; }
+body.fx .painting-info { align-items: flex-start; }
+body.fx #painting-text { font-size: 44px; max-width: 1000px; margin-bottom: 36px; }
+body.fx .progress { width: 860px; }
 #artwork.dim { filter: blur(6px) brightness(0.5); }
 
 .result-bar {

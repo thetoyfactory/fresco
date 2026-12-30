@@ -61,6 +61,9 @@ While a painting is being made, a small framed canvas above the "Painting…" te
 - **Layout:** a new random arrangement every time.
 - **Animation:** the black lines draw in first, outer divisions first, then a few blocks fill with colour as the painting nears done.
 - **Colours:** block colours come from the chosen style's thumbnail (or, for an edit, from the painting being edited) when it has vivid colours. Otherwise it uses Mondrian's red, yellow and blue.
+- **Colouring in:** the blocks wipe in.
+- **Edits:** instead of a Mondrian, the frame holds the painting being edited, with a very subtle WebGL shimmer (a faint ripple and a soft glint of light). If WebGL is missing, the painting shows still.
+- **Frame:** each painting picks one of two real antique frames at random, gold or silver. They're photos from the Metropolitan Museum's open-access collection (CC0) via Wikimedia Commons: [gold](https://commons.wikimedia.org/wiki/File:Swept_frame_MET_86AP_336R6_p.jpg) and [silver](https://commons.wikimedia.org/wiki/File:Swept_frame_MET_86AN_335R1.jpg). Each is cut out (`tv/img/frames/*.webp`) and used as a CSS `border-image`, so the carved corners stay intact.
 - **Rendering:** plain 2D canvas. If that's unavailable, the plain progress bar shows instead.
 
 ## History

@@ -27,7 +27,11 @@
             <button id="to-styles" class="btn primary"><span>Next</span><svg viewBox="0 0 24 24"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg></button>
         </div>
         <p id="hint-1" class="hint"></p>
-        <button id="gallery-btn" class="round corner">
+        <button id="reset" class="round corner corner-left">
+            <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>
+            <span class="label">Reset</span>
+        </button>
+        <button id="gallery-btn" class="round corner corner-right">
             <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><rect x="6.5" y="7.5" width="11" height="9"/><path d="M6.5 15l3.2-3.2 2.6 2.6 1.8-1.8 3.4 3.4"/><circle cx="14.5" cy="10" r="1"/></svg>
             <span class="label">Gallery</span>
         </button>
@@ -45,9 +49,11 @@
     <section id="step-3" class="step">
         <img id="artwork" alt="" crossorigin="anonymous">
         <div id="painting" class="painting">
-            <canvas id="paint-fx" width="1280" height="720"></canvas>
-            <p id="painting-text">Painting…</p>
-            <div class="progress"><div id="progress-bar"></div></div>
+            <div id="fx-frame" class="fx-frame" data-frame="gold"><canvas id="paint-fx" width="960" height="540"></canvas><canvas id="edit-fx" width="960" height="540"></canvas></div>
+            <div class="painting-info">
+                <p id="painting-text">Creating…</p>
+                <div class="progress"><div id="progress-bar"></div></div>
+            </div>
         </div>
         <div id="failed" class="failed">
             <h1>That didn't work</h1>
@@ -102,6 +108,10 @@
                 <button id="story-edit" class="round">
                     <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
                     <span class="label">Edit this one</span>
+                </button>
+                <button id="story-gallery" class="round">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><rect x="6.5" y="7.5" width="11" height="9"/><path d="M6.5 15l3.2-3.2 2.6 2.6 1.8-1.8 3.4 3.4"/><circle cx="14.5" cy="10" r="1"/></svg>
+                    <span class="label">Gallery</span>
                 </button>
             </div>
         </div>

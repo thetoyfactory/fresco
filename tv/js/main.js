@@ -27,7 +27,7 @@
     function $(id) { return document.getElementById(id); }
     var el = {
         step1: $('step-1'), subject: $('subject'), prompt: $('prompt'), hint1: $('hint-1'),
-        type: $('type'), random: $('random'), toStyles: $('to-styles'), galleryBtn: $('gallery-btn'),
+        type: $('type'), random: $('random'), toStyles: $('to-styles'), galleryBtn: $('gallery-btn'), reset: $('reset'),
         subjectEcho: $('subject-echo'), grid: $('style-grid'),
         artwork: $('artwork'), painting: $('painting'), paintingText: $('painting-text'), progress: $('progress-bar'),
         failed: $('failed'), failedText: $('failed-text'), retry: $('retry'), failedBack: $('failed-back'),
@@ -36,10 +36,11 @@
         galleryGrid: $('gallery-grid'), galleryHint: $('gallery-hint'),
         storyA: $('story-a'), storyB: $('story-b'), storyTitle: $('story-title'), storyCaption: $('story-caption'),
         strip: $('story-strip'), play: $('play'), storyEdit: $('story-edit'),
-        playCaption: $('play-caption'), paintFx: $('paint-fx')
+        playCaption: $('play-caption'), paintFx: $('paint-fx'), fxFrame: $('fx-frame'), storyGallery: $('story-gallery')
     };
     // Painting progress: a small Mondrian composing itself (falls back to the plain bar).
     var fxReady = !!(window.FrescoPaint && FrescoPaint.init(el.paintFx));
+    var shimmerReady = !!(window.FrescoShimmer && FrescoShimmer.init($('edit-fx')));
 
     // ---- State -------------------------------------------------------------
     var styles = window.FRESCO_STYLES;
@@ -89,10 +90,10 @@
     // arrow keys move the way the layout looks. Keep in sync with index.html.
     function focusables() {
         if (state.step === 1) {
-            // Gallery sits in the bottom-left corner, so it comes first (Left reaches it).
-            if (state.mode === 'idle') return [el.galleryBtn, el.type, el.random];
+            // On-screen order: Reset (bottom-left), the main buttons, Gallery (bottom-right).
+            if (state.mode === 'idle') return [el.type, el.random, el.galleryBtn];
             // With an idea, two buttons: the way it was made (Edit or Random) and Next.
-            if (state.mode === 'ready') return [el.galleryBtn, state.source === 'random' ? el.random : el.type, el.toStyles];
+            if (state.mode === 'ready') return [el.reset, state.source === 'random' ? el.random : el.type, el.toStyles, el.galleryBtn];
             return [];
         }
         if (state.step === 3) {
@@ -173,7 +174,8 @@
         clearInterval(state.ticker);
         state.ticker = null;
         if (fxReady) FrescoPaint.stop();
-        document.body.classList.remove('fx');
+        if (shimmerReady) FrescoShimmer.stop();
+        document.body.classList.remove('fx', 'fx-edit');
     }
 
     function toast(message) {
@@ -231,6 +233,16 @@
             render();
             toast(err.message);
         });
+    }
+
+    // Clear the idea: back to "Type something" and Random.
+    function resetIdea() {
+        state.subject = '';
+        state.source = null;
+        state.mode = 'idle';
+        el.prompt.value = '';
+        focusOn(el.type);
+        render();
     }
 
     function startEditTyping() {
@@ -300,17 +312,23 @@
             state.progressValue = 0.95 * (1 - Math.exp(-t / (EXPECTED_PAINT_MS / 2)));
             el.progress.style.width = (100 * state.progressValue) + '%';
         });
-        // Progress as a small Mondrian composing itself, in the style's colours
-        // (for an edit, the current painting's colours).
-        if (fxReady) {
-            var thumb = cards[state.styleIndex + 1].querySelector('img');
-            var current = isEdit && el.artwork.complete && el.artwork.naturalWidth ? el.artwork : null;
-            var started = FrescoPaint.start({
-                paletteImage: current || thumb,
+        // In a real antique frame (gold or silver, at random): for a new painting,
+        // a small Mondrian composing itself in the style's colours; for an edit,
+        // the painting itself with a very subtle shimmer.
+        el.fxFrame.dataset.frame = Math.random() < 0.5 ? 'gold' : 'silver';
+        var current = isEdit && el.artwork.complete && el.artwork.naturalWidth ? el.artwork : null;
+        var started = false;
+        if (current && shimmerReady) {
+            started = FrescoShimmer.start({ image: current });
+            document.body.classList.toggle('fx-edit', started);
+        }
+        if (!started && fxReady) {
+            started = FrescoPaint.start({
+                paletteImage: cards[state.styleIndex + 1].querySelector('img'),
                 progress: function () { return state.progressValue; }
             });
-            document.body.classList.toggle('fx', started);
         }
+        document.body.classList.toggle('fx', started);
         render();
 
         makeRequest().then(function (result) {
@@ -337,7 +355,7 @@
         el.caption.textContent = '“' + state.subject + '” · ' + style.label;
         state.lastAction = paint;
         state.story = null;
-        runPainting('Painting “' + state.subject + '” as ' + style.label + '…', false, function () {
+        runPainting('Creating “' + state.subject + '” as ' + style.label + '…', false, function () {
             return callApi('generate', { prompt: state.subject, style: style.id });
         });
     }
@@ -487,7 +505,7 @@
             frames[j].classList.toggle('focused', v.row === 'strip' && j === v.index);
         }
         el.strip.style.transform = 'translateX(' + (-Math.max(0, v.index - 4) * STRIP_FRAME_PX) + 'px)';
-        var buttons = [el.play, el.storyEdit];
+        var buttons = [el.play, el.storyEdit, el.storyGallery];
         buttons.forEach(function (b, k) { b.classList.toggle('focused', v.row === 'buttons' && k === v.button); });
     }
 
@@ -599,9 +617,9 @@
         }
         if (code === KEY.LEFT && v.button === 0) v.row = 'strip';   // back onto the strip
         else if (code === KEY.LEFT) v.button--;
-        else if (code === KEY.RIGHT && v.button < 1) v.button++;
+        else if (code === KEY.RIGHT && v.button < 2) v.button++;
         else if (code === KEY.UP) v.row = 'strip';
-        else if (code === KEY.ENTER) { [startPlay, editFromStory][v.button](); return true; }
+        else if (code === KEY.ENTER) { storyActions[v.button](); return true; }
         else return code === KEY.LEFT || code === KEY.RIGHT;
         render();
         return true;
@@ -682,8 +700,10 @@
         startEditTyping();
     }
 
-    [el.play, el.storyEdit].forEach(function (b, k) {
-        b.addEventListener('click', function () { state.view.row = 'buttons'; state.view.button = k; [startPlay, editFromStory][k](); });
+    // Story buttons, left to right: Play, Edit this one, Gallery.
+    var storyActions = [startPlay, editFromStory, function () { stopPlay(); openGallery(); }];
+    [el.play, el.storyEdit, el.storyGallery].forEach(function (b, k) {
+        b.addEventListener('click', function () { state.view.row = 'buttons'; state.view.button = k; storyActions[k](); });
     });
 
     // ---- Navigation --------------------------------------------------------
@@ -719,6 +739,7 @@
         if (target === el.type) startTyping();
         else if (target === el.toStyles) goTo(2);
         else if (target === el.random) randomIdea();
+        else if (target === el.reset) resetIdea();
         else if (target === el.galleryBtn) openGallery();
         else if (target === el.history) openStory(state.story && state.story.artworkId, { select: state.story && state.story.versionId, from: 'frame' });
         else if (target === el.edit) startEditTyping();
@@ -765,8 +786,9 @@
 
         var list = focusables();
         if (!list.length) return;
-        if (state.step === 1 && code === KEY.DOWN) state.focus = 0;            // down to the Gallery corner
-        else if (state.step === 1 && code === KEY.UP && state.focus === 0) focusOn(state.mode === 'ready' ? el.toStyles : el.type);
+        var corner = list[state.focus] === el.galleryBtn || list[state.focus] === el.reset;
+        if (state.step === 1 && code === KEY.DOWN && !corner) focusOn(el.galleryBtn);   // down to the Gallery corner
+        else if (state.step === 1 && code === KEY.UP && corner) focusOn(state.mode === 'ready' ? el.toStyles : el.type);
         else if (code === KEY.LEFT) state.focus = Math.max(0, state.focus - 1);
         else if (code === KEY.RIGHT) state.focus = Math.min(list.length - 1, state.focus + 1);
         else if (code === KEY.ENTER) { e.preventDefault(); activate(list[state.focus]); return; }
@@ -776,7 +798,7 @@
     });
 
     // Mouse/touch for the web preview.
-    [el.type, el.random, el.toStyles, el.galleryBtn, el.edit, el.history, el.again, el.retry, el.failedBack].forEach(function (b) {
+    [el.type, el.random, el.toStyles, el.galleryBtn, el.reset, el.edit, el.history, el.again, el.retry, el.failedBack].forEach(function (b) {
         b.addEventListener('click', function () { focusOn(b); activate(b); });
     });
 
