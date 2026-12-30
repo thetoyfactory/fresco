@@ -36,8 +36,10 @@
         galleryGrid: $('gallery-grid'), galleryHint: $('gallery-hint'),
         storyA: $('story-a'), storyB: $('story-b'), storyTitle: $('story-title'), storyCaption: $('story-caption'),
         strip: $('story-strip'), play: $('play'), storyEdit: $('story-edit'),
-        playCaption: $('play-caption')
+        playCaption: $('play-caption'), paintFx: $('paint-fx')
     };
+    // Painting progress: a small Mondrian composing itself (falls back to the plain bar).
+    var fxReady = !!(window.FrescoPaint && FrescoPaint.init(el.paintFx));
 
     // ---- State -------------------------------------------------------------
     var styles = window.FRESCO_STYLES;
@@ -47,6 +49,7 @@
         phase: 'idle',       // step 3: 'painting' | 'editing' (typing a touch-up) | 'failed' | 'done'
         focus: 0,
         subject: '',
+        source: null,        // where the subject came from: 'typed' | 'random'
         styleIndex: 0,       // the chosen style
         cardIndex: 1,        // step 2's cursor: 0 is the Random card, then one card per style
         image: null,         // { blob, url } currently shown
@@ -88,7 +91,8 @@
         if (state.step === 1) {
             // Gallery sits in the bottom-left corner, so it comes first (Left reaches it).
             if (state.mode === 'idle') return [el.galleryBtn, el.type, el.random];
-            if (state.mode === 'ready') return [el.galleryBtn, el.type, el.random, el.toStyles];
+            // With an idea, two buttons: the way it was made (Edit or Random) and Next.
+            if (state.mode === 'ready') return [el.galleryBtn, state.source === 'random' ? el.random : el.type, el.toStyles];
             return [];
         }
         if (state.step === 3) {
@@ -116,15 +120,16 @@
 
         // Step 1
         el.step1.dataset.mode = state.mode;
+        el.step1.classList.toggle('has-subject', !!state.subject);
+        el.step1.dataset.source = state.source || '';
         el.subject.textContent = state.subject;
-        el.type.textContent = state.mode === 'ready' ? 'Change' : 'Type what to paint';
-        el.type.classList.toggle('primary', state.mode !== 'ready');
-        el.hint1.innerHTML = {
-            idle: 'Press <b>OK</b> to open the keyboard.',
-            typing: 'Type, then press <b>Done</b> on the keyboard.',
-            thinking: 'Thinking of something…',
-            ready: 'Choose <b>Next</b> to pick a style.'
-        }[state.mode];
+        // Before there's an idea: "Type something" (main) + Random.
+        // With an idea: ✎ Edit + 🎲 Random + Next → (main).
+        var ready = state.mode === 'ready' || (state.mode === 'thinking' && !!state.subject);
+        el.type.querySelector('.type-text').textContent = ready ? 'Edit' : 'Type something';
+        el.type.classList.toggle('with-icon', ready);
+        el.type.classList.toggle('primary', !ready);
+        el.hint1.innerHTML = { typing: 'Type, then press <b>Done</b> on the keyboard.', thinking: 'Thinking of something…' }[state.mode] || '';
 
         // Step 3
         var p = state.phase;
@@ -164,7 +169,12 @@
         fn(0);
     }
 
-    function stopTicker() { clearInterval(state.ticker); state.ticker = null; }
+    function stopTicker() {
+        clearInterval(state.ticker);
+        state.ticker = null;
+        if (fxReady) FrescoPaint.stop();
+        document.body.classList.remove('fx');
+    }
 
     function toast(message) {
         el.toast.textContent = message;
@@ -195,14 +205,14 @@
         state.mode = 'ready';
         el.prompt.blur();
         var text = el.prompt.value.trim();
-        if (text) state.subject = text;
+        if (text && text !== state.subject) { state.subject = text; state.source = 'typed'; }
         state.mode = state.subject ? 'ready' : 'idle';
         focusOn(state.subject ? el.toStyles : el.type);
         render();
     }
 
-    // A short, child-safe idea from the server. Focus stays on Random so it's
-    // easy to press again for another one.
+    // A short, child-safe idea from the server. Next is selected afterwards;
+    // Random is one press to the left for another idea.
     function randomIdea() {
         if (state.mode === 'thinking') return;
         var before = state.mode;
@@ -210,9 +220,10 @@
         render();
         getJson('/idea').then(function (body) {
             state.subject = body.prompt;
+            state.source = 'random';
             el.prompt.value = body.prompt;
             state.mode = 'ready';
-            focusOn(el.random);
+            focusOn(el.toStyles);   // Next is the default; Left reaches Random for another idea
             render();
         }, function (err) {
             state.mode = before;
@@ -283,10 +294,23 @@
         state.phase = 'painting';
         state.lastActionIsEdit = isEdit;
         el.paintingText.textContent = message;
+        state.progressValue = 0;
         startTicker(function (t) {
             // Ease towards 95%: honest about "almost done" without claiming to be done.
-            el.progress.style.width = (95 * (1 - Math.exp(-t / (EXPECTED_PAINT_MS / 2)))) + '%';
+            state.progressValue = 0.95 * (1 - Math.exp(-t / (EXPECTED_PAINT_MS / 2)));
+            el.progress.style.width = (100 * state.progressValue) + '%';
         });
+        // Progress as a small Mondrian composing itself, in the style's colours
+        // (for an edit, the current painting's colours).
+        if (fxReady) {
+            var thumb = cards[state.styleIndex + 1].querySelector('img');
+            var current = isEdit && el.artwork.complete && el.artwork.naturalWidth ? el.artwork : null;
+            var started = FrescoPaint.start({
+                paletteImage: current || thumb,
+                progress: function () { return state.progressValue; }
+            });
+            document.body.classList.toggle('fx', started);
+        }
         render();
 
         makeRequest().then(function (result) {
@@ -362,6 +386,7 @@
         cancelRequest();
         stopTicker();
         state.subject = '';
+        state.source = null;
         state.image = null;
         state.story = null;
         state.returnTo = null;

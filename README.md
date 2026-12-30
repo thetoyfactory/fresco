@@ -55,6 +55,14 @@ vercel deploy --prod
 
 Web preview: open `https://<your-deployment>/?key=<FRESCO_API_KEY>` once. The key is saved in localStorage. Arrow keys, Enter and Esc stand in for the remote.
 
+## Painting progress
+
+While a painting is being made, a small framed canvas above the "Painting…" text composes a **random Mondrian** (`tv/js/paintfx.js`):
+- **Layout:** a new random arrangement every time.
+- **Animation:** the black lines draw in first, outer divisions first, then a few blocks fill with colour as the painting nears done.
+- **Colours:** block colours come from the chosen style's thumbnail (or, for an edit, from the painting being edited) when it has vivid colours. Otherwise it uses Mondrian's red, yellow and blue.
+- **Rendering:** plain 2D canvas. If that's unavailable, the plain progress bar shows instead.
+
 ## History
 
 An **artwork** is a story. Version 1 is the first painting, and every edit adds a version that records which version it was made from. Editing an older version branches the story, and the TV shows "from #2".
