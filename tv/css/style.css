@@ -124,7 +124,13 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
     display: grid;
     grid-template-columns: repeat(6, 240px);
     gap: 28px 36px;
+    transition: transform 0.25s;
 }
+/* Three rows of styles at a time (3 × 192 + 2 × 28 gaps + padding). The 24px
+   padding leaves room for the focused card's ring (~22px) and is smaller than
+   the 28px row gap, so the hidden rows never peek in. Fixed height: don't let
+   the column layout squeeze it. */
+.grid-window { height: 680px; flex-shrink: 0; overflow: hidden; padding: 24px 30px; margin: -24px 0; }
 .card {
     border-radius: 16px;
     overflow: hidden;
@@ -136,8 +142,8 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
 .card span { display: block; padding: 10px 12px; font-size: 26px; text-align: center; white-space: nowrap; }
 .card.focused { transform: scale(1.08); }
 #step-2 { padding-top: 140px; }
-#step-2 h1 { margin: 0 0 40px; }
-#step-2 .hint { margin-top: 36px; }
+#step-2 h1 { margin: 0 0 32px; }
+#step-2 .hint { margin-top: 28px; }
 
 /* ---- Step 3 ---- */
 #step-3 { padding: 0; justify-content: center; }
@@ -289,13 +295,15 @@ h1 { font-size: 72px; font-weight: 300; margin: 40px 0 48px; }
     padding: 24px 48px; border-radius: 24px;
     font-size: 52px; text-align: center;
     background: rgba(0, 0, 0, 0.55);
-    opacity: 0; transition: opacity 0.6s;
+    opacity: 0; transition: opacity 0.3s;
 }
 .play-caption .step-label { display: block; font-size: 28px; color: var(--accent); margin-bottom: 8px; }
 .play-caption.show { opacity: 1; }
 body.playing .story-bar { opacity: 0; }
-body.playing .story-img.show { animation: drift 4s ease-out both; }
-@keyframes drift { from { transform: scale(1); } to { transform: scale(1.05); } }
+body.playing .story-img { transition-duration: 0.5s; }
+/* The jump back to a fork point: quick, and the caption says so */
+.play-caption.rewind { background: rgba(224, 176, 98, 0.85); color: #1b1a17; font-size: 36px; }
+.play-caption.rewind .step-label { color: #1b1a17; margin: 0; font-size: 36px; }
 
 /* ---- Toast ---- */
 .toast {

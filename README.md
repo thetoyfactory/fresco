@@ -1,14 +1,14 @@
 # Fresco
 
-Make AI art on a Samsung Frame TV. Type what you want, pick one of 18 styles, and Fresco paints it. Then touch it up with a short typed edit.
+Make AI art on a Samsung Frame TV. Type what you want, pick one of 38 styles, and Fresco paints it. Then touch it up with a short typed edit.
 
 Every painting and edit is saved. The **Gallery** shows each artwork's story: a film strip of its versions with the prompt that made each one, and **▶ Play** replays how it grew. You can edit any version, which branches the story.
 
 | 1 · Describe | 2 · Style |
 |---|---|
-| ![Describe: type what to paint with the TV keyboard](docs/screenshots/1-describe.jpg) | ![Style: pick one of 18 styles](docs/screenshots/2-style.jpg) |
+| ![Describe: type what to paint with the TV keyboard](docs/screenshots/1-describe.jpg) | ![Style: pick one of 38 styles](docs/screenshots/2-style.jpg) |
 | **3 · Frame** | **Edit** |
-| ![Frame: the painting full screen, with Save, Edit and Start again](docs/screenshots/3-frame.jpg) | ![Edit: type a small change to the painting](docs/screenshots/4-edit.jpg) |
+| ![Frame: the painting full screen, with Edit, History and Start again](docs/screenshots/3-frame.jpg) | ![Edit: type a small change to the painting](docs/screenshots/4-edit.jpg) |
 
 ## How it fits together
 
@@ -27,6 +27,7 @@ TV app (tv/)  ── POST /api/generate {prompt, style} ────────
 | `api/edit.ts` | Image (or a saved version's URL) + short instruction → edited image in the same style |
 | `api/artworks.ts` | Gallery list, or one artwork with all its versions |
 | `api/_store.ts` | Saving and reading history in Vercel Blob |
+| `api/log.ts` | The TV app reports its JavaScript errors here ("tv error" in the Vercel logs) |
 | `api/_styles.ts` | Style id → prompt text. The ids must match `tv/js/styles.js`. |
 | `api/_http.ts` | Shared bits: CORS, `x-fresco-key` check, responses |
 | `deploy.sh` | Packages `tv/`, signs it, and installs and launches it on the TV |
@@ -73,13 +74,13 @@ cp tv/js/config.example.js tv/js/config.js   # fill in apiUrl + apiKey
 TV_IP=<tv ip> CERT=<certificate profile> ./deploy.sh
 ```
 
-Remote: the arrows move, **OK** selects or opens the TV keyboard, and **Back** goes back a step (from step 1 it exits). In a story, Left/Right moves through the versions, Down reaches Play / Edit this one / Save, and any key stops Play.
+Remote: the arrows move, **OK** selects or opens the TV keyboard, and **Back** goes back a step (from step 1 it exits). In a story, Left/Right moves through the versions; Right past the last version (or Down) reaches Play / Edit this one, and any key stops Play. Play walks every version, and when the next one grew from an earlier version it rewinds there first ("↺ back to #2").
 
 ## Status
 
-- ✅ Describe (typed) → 18 styles → generate → full screen → typed touch-ups
+- ✅ Describe (typed) → 38 styles → generate → full screen → typed touch-ups
 - ✅ History: gallery, film strip per artwork, Play, edit any version (branches)
-- ⏳ **Save to Art Mode** is a placeholder. The Frame's art service (`com.samsung.art-app`) only answers on its TLS port 8002, and the TV's own web engine rejects that self-signed certificate. On port 8001 it accepts the connection but ignores requests. Saving will probably need a small helper on the local network. See [samsung-tv-ws-api](https://github.com/NickWaterton/samsung-tv-ws-api).
+- ⏳ **Saving to Art Mode** isn't in the app yet. The Frame's art service (`com.samsung.art-app`) only answers on its TLS port 8002, and the TV's own web engine rejects that self-signed certificate. On port 8001 it accepts the connection but ignores requests. Saving will probably need a small helper on the local network. See [samsung-tv-ws-api](https://github.com/NickWaterton/samsung-tv-ws-api).
 - ✖ **Voice input was tried and dropped.** The TV's `SpeechRecognition` is a stub that returns no text, and the remote's mic button belongs to Bixby. Recording the built-in mic and transcribing it in the cloud worked, but typing was more reliable.
 
 ## One-time TV setup

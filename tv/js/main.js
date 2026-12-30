@@ -32,10 +32,10 @@
         artwork: $('artwork'), painting: $('painting'), paintingText: $('painting-text'), progress: $('progress-bar'),
         failed: $('failed'), failedText: $('failed-text'), retry: $('retry'), failedBack: $('failed-back'),
         resultBar: $('result-bar'), caption: $('result-caption'), editInput: $('edit-input'),
-        save: $('save'), edit: $('edit'), history: $('history'), again: $('again'), toast: $('toast'),
+        edit: $('edit'), history: $('history'), again: $('again'), toast: $('toast'),
         galleryGrid: $('gallery-grid'), galleryHint: $('gallery-hint'),
         storyA: $('story-a'), storyB: $('story-b'), storyTitle: $('story-title'), storyCaption: $('story-caption'),
-        strip: $('story-strip'), play: $('play'), storyEdit: $('story-edit'), storySave: $('story-save'),
+        strip: $('story-strip'), play: $('play'), storyEdit: $('story-edit'),
         playCaption: $('play-caption')
     };
 
@@ -80,7 +80,7 @@
             return [];
         }
         if (state.step === 3) {
-            if (state.phase === 'done') return [el.save, el.edit, el.history, el.again];
+            if (state.phase === 'done') return [el.edit, el.history, el.again];
             if (state.phase === 'failed') return [el.retry, el.failedBack];
         }
         return [];
@@ -128,6 +128,11 @@
         document.querySelectorAll('.focused').forEach(function (e) { e.classList.remove('focused'); });
         if (state.step === 2) {
             cards[state.styleIndex].classList.add('focused');
+            // Keep the focused row on screen: scroll so it's the middle row when possible.
+            var rowPx = cards[GRID_COLUMNS].offsetTop - cards[0].offsetTop;
+            var row = Math.floor(state.styleIndex / GRID_COLUMNS), lastRow = Math.floor((styles.length - 1) / GRID_COLUMNS);
+            var top = Math.max(0, Math.min(row - 1, lastRow - 2));
+            el.grid.style.transform = 'translateY(' + (-top * rowPx) + 'px)';
         } else if (state.step === 'gallery' || state.step === 'story') {
             renderBrowse();
         } else {
@@ -253,7 +258,7 @@
             // Remember where this painting lives, so the next edit links to it.
             state.story = result.artworkId ? { artworkId: result.artworkId, versionId: result.versionId } : null;
             state.phase = 'done';
-            focusOn(el.save);
+            focusOn(el.edit);
             render();
         }, function (err) {
             if (err.message === 'superseded') return;
@@ -314,11 +319,6 @@
         el.artwork.src = url;
     }
 
-    function save() {
-        // TODO: Art Mode upload. The TV's art service only answers on its secure
-        // port, which the TV's own web engine refuses, so this needs a helper.
-        toast('Saving to Art Mode is coming next');
-    }
 
     function startAgain() {
         cancelRequest();
@@ -340,7 +340,8 @@
     var GALLERY_COLUMNS = 4;
     var GALLERY_ROW_PX = 320;      // card + gap, for scrolling the grid
     var STRIP_FRAME_PX = 196;      // thumbnail + gap, for scrolling the strip
-    var PLAY_STEP_MS = 4000;
+    var PLAY_STEP_MS = 2200;       // per version
+    var PLAY_REWIND_MS = 1100;     // the quick jump back to a fork point
 
     function getJson(path) {
         return fetch(apiBase + path, { headers: { 'x-fresco-key': apiKey } }).then(function (res) {
@@ -421,7 +422,7 @@
             frames[j].classList.toggle('focused', v.row === 'strip' && j === v.index);
         }
         el.strip.style.transform = 'translateX(' + (-Math.max(0, v.index - 4) * STRIP_FRAME_PX) + 'px)';
-        var buttons = [el.play, el.storyEdit, el.storySave];
+        var buttons = [el.play, el.storyEdit];
         buttons.forEach(function (b, k) { b.classList.toggle('focused', v.row === 'buttons' && k === v.button); });
     }
 
@@ -525,53 +526,58 @@
         if (v.row === 'strip') {
             if (code === KEY.LEFT && v.index > 0) showVersion(v.index - 1);
             else if (code === KEY.RIGHT && v.index < last) showVersion(v.index + 1);
+            else if (code === KEY.RIGHT) { v.row = 'buttons'; v.button = 0; render(); }   // past the last version
             else if (code === KEY.DOWN) { v.row = 'buttons'; render(); }
             else if (code === KEY.ENTER) startPlay();
             else return code === KEY.LEFT || code === KEY.RIGHT;
             return true;
         }
-        if (code === KEY.LEFT && v.button > 0) v.button--;
-        else if (code === KEY.RIGHT && v.button < 2) v.button++;
+        if (code === KEY.LEFT && v.button === 0) v.row = 'strip';   // back onto the strip
+        else if (code === KEY.LEFT) v.button--;
+        else if (code === KEY.RIGHT && v.button < 1) v.button++;
         else if (code === KEY.UP) v.row = 'strip';
-        else if (code === KEY.ENTER) { [startPlay, editFromStory, save][v.button](); return true; }
+        else if (code === KEY.ENTER) { [startPlay, editFromStory][v.button](); return true; }
         else return code === KEY.LEFT || code === KEY.RIGHT;
         render();
         return true;
     }
 
-    // The chain of versions that led to the selected one, first painting first.
-    function lineage(index) {
-        var a = state.view.artwork, path = [], x = a.versions[index];
-        while (x) {
-            path.unshift(a.versions.indexOf(x));
-            x = x.parent ? versionById(x.parent) : null;
+    // The order Play walks the story: every version, depth first, children in
+    // the order they were made. When the next version grew from an earlier one
+    // (a fork), Play first rewinds to that version, so the branch makes sense.
+    function playSequence() {
+        var vs = state.view.artwork.versions, steps = [], shown = null;
+        function children(id) { return vs.filter(function (x) { return x.parent === id; }); }
+        function walk(x) {
+            if (shown && x.parent && x.parent !== shown.id) {
+                shown = versionById(x.parent);
+                steps.push({ rewind: true, version: shown });
+            }
+            steps.push({ rewind: false, version: x });
+            shown = x;
+            children(x.id).forEach(walk);
         }
-        return path;
+        vs.filter(function (x) { return !x.parent || !versionById(x.parent); }).forEach(walk);
+        return steps;
     }
 
-    // Play: the painting grows step by step, with each prompt as a caption.
     function startPlay() {
         var v = state.view;
         if (!v || !v.artwork) return;
-        var path = lineage(v.index), target = v.index, k = 0;
+        var steps = playSequence(), back = v.index, k = 0;
         state.playing = true;
         document.body.classList.add('playing');
         (function step() {
             if (!state.playing) return;
-            if (k >= path.length) { stopPlay(); showVersion(target); return; }
-            var x = v.artwork.versions[path[k]];
-            showVersion(path[k]);
-            el.playCaption.classList.remove('show');
-            setTimeout(function () {
-                if (!state.playing) return;
-                var label = k === 0 ? 'It started as' : (k === path.length - 1 ? 'And finally' : 'Then');
-                el.playCaption.innerHTML = '<span class="step-label"></span>';
-                el.playCaption.firstChild.textContent = label + ' · ' + (k + 1) + ' of ' + path.length;
-                el.playCaption.appendChild(document.createTextNode('“' + x.text + '”'));
-                el.playCaption.classList.add('show');
-                k++;
-            }, 500);
-            state.playTimer = setTimeout(step, PLAY_STEP_MS);
+            if (k >= steps.length) { stopPlay(); showVersion(back); return; }
+            var s = steps[k++], x = s.version;
+            showVersion(v.artwork.versions.indexOf(x));
+            el.playCaption.classList.toggle('rewind', s.rewind);
+            el.playCaption.innerHTML = '<span class="step-label"></span>';
+            el.playCaption.firstChild.textContent = s.rewind ? '↺ back to #' + x.n : '#' + x.n + ' of ' + v.artwork.versions.length;
+            if (!s.rewind) el.playCaption.appendChild(document.createTextNode(x.text));
+            el.playCaption.classList.add('show');
+            state.playTimer = setTimeout(step, s.rewind ? PLAY_REWIND_MS : PLAY_STEP_MS);
         })();
     }
 
@@ -611,8 +617,8 @@
         startEditTyping();
     }
 
-    [el.play, el.storyEdit, el.storySave].forEach(function (b, k) {
-        b.addEventListener('click', function () { state.view.row = 'buttons'; state.view.button = k; [startPlay, editFromStory, save][k](); });
+    [el.play, el.storyEdit].forEach(function (b, k) {
+        b.addEventListener('click', function () { state.view.row = 'buttons'; state.view.button = k; [startPlay, editFromStory][k](); });
     });
 
     // ---- Navigation --------------------------------------------------------
@@ -624,7 +630,13 @@
             return;
         }
         if (state.step === 1) {
-            if (isTizen) tizen.application.getCurrentApplication().exit();
+            // Quitting by accident feels like a crash, so ask for a second press.
+            if (Date.now() - (state.exitAsked || 0) < 3000) {
+                if (isTizen) tizen.application.getCurrentApplication().exit();
+            } else {
+                state.exitAsked = Date.now();
+                toast('Press Back again to exit');
+            }
         } else if (state.step === 2) {
             goTo(1);
         } else if (state.phase === 'painting' || state.phase === 'failed') {
@@ -643,7 +655,6 @@
         else if (target === el.toStyles) goTo(2);
         else if (target === el.galleryBtn) openGallery();
         else if (target === el.history) openStory(state.story && state.story.artworkId, { select: state.story && state.story.versionId, from: 'frame' });
-        else if (target === el.save) save();
         else if (target === el.edit) startEditTyping();
         else if (target === el.again) startAgain();
         else if (target === el.retry) state.lastAction();
@@ -670,8 +681,9 @@
 
         if (state.step === 2) {
             var i = state.styleIndex;
-            if (code === KEY.LEFT && i % GRID_COLUMNS > 0) i--;
-            else if (code === KEY.RIGHT && i % GRID_COLUMNS < GRID_COLUMNS - 1 && i < styles.length - 1) i++;
+            // Left/Right run through the whole list, wrapping onto the next/previous row.
+            if (code === KEY.LEFT) i = Math.max(0, i - 1);
+            else if (code === KEY.RIGHT) i = Math.min(styles.length - 1, i + 1);
             else if (code === KEY.UP && i - GRID_COLUMNS >= 0) i -= GRID_COLUMNS;
             else if (code === KEY.DOWN) i = Math.min(i + GRID_COLUMNS, styles.length - 1);
             else if (code === KEY.ENTER) { e.preventDefault(); paint(); return; }
@@ -698,7 +710,7 @@
     });
 
     // Mouse/touch for the web preview.
-    [el.type, el.toStyles, el.galleryBtn, el.save, el.edit, el.history, el.again, el.retry, el.failedBack].forEach(function (b) {
+    [el.type, el.toStyles, el.galleryBtn, el.edit, el.history, el.again, el.retry, el.failedBack].forEach(function (b) {
         b.addEventListener('click', function () { focusOn(b); activate(b); });
     });
 
