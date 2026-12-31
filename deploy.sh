@@ -8,7 +8,7 @@ set -euo pipefail
 TV_IP="${TV_IP:-192.168.1.138}"
 CERT="${CERT:-SamsungProfile}"
 APP_ID="FrscoTV001.FrescoTV"
-TIZEN_HOME="${TIZEN_HOME:-$HOME/tizen-studio}"
+TIZEN_HOME="${TIZEN_HOME:-$HOME/code/tizen-studio}"
 export PATH="$TIZEN_HOME/tools:$TIZEN_HOME/tools/ide/bin:$PATH"
 
 cd "$(dirname "$0")"

@@ -98,7 +98,7 @@ Remote: the arrows move, **OK** selects or opens the TV keyboard, and **Back** g
 
 ## One-time TV setup
 
-1. **Tizen Studio (CLI)** in `~/tizen-studio`, with the packages `cert-add-on`, `Certificate-Manager`, `TV-SAMSUNG-Public-WebAppDevelopment` and `TV-SAMSUNG-Extension-Tools`.
+1. **Tizen Studio (CLI)** in `~/code/tizen-studio` (or set `TIZEN_HOME`), with the packages `cert-add-on`, `Certificate-Manager`, `TV-SAMSUNG-Public-WebAppDevelopment` and `TV-SAMSUNG-Extension-Tools`.
 2. **Developer Mode:** Apps → App Settings → press **123** on the remote → type `12345` → On, with Host PC IP set to your computer's IP. Then hold the power button until the TV restarts. A short press only switches to Art Mode.
 3. **Certificate:** Certificate Manager → Samsung → TV, with the TV connected over `sdb` so the device ID (DUID) fills in. You can also get it with `sdb shell 0 getduid`.
 
